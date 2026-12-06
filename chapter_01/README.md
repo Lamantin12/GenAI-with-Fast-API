@@ -122,3 +122,10 @@ No code in this chapter; `examples/` starts at chapter 2.
 The three jobs in Figure 1-4 are the outline of everything that follows, and worth keeping in
 view while reading: enrichment is chapters 5 and 7, control is chapter 8, checking is chapter 9,
 and chapter 10 makes all three cheaper.
+
+---
+
+*Study notes from* **Building Generative AI Services with FastAPI** *by Alireza Parandeh
+(O'Reilly, 2025) — summarised for personal reference, with short cited excerpts. All ideas and
+examples are the author's; see [Attribution](../README.md#attribution). Buy the book:
+<https://buildinggenai.com>*

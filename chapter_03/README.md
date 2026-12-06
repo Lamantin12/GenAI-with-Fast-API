@@ -319,3 +319,10 @@ escape hatch.
 Note that `main.py` still calls `load_*` inside each controller. That is strategy 1, kept because
 the chapter builds it that way; the lifespan version lives in its own file. Merging them is the
 first thing to do before chapter 5.
+
+---
+
+*Study notes from* **Building Generative AI Services with FastAPI** *by Alireza Parandeh
+(O'Reilly, 2025) — summarised for personal reference, with short cited excerpts. All ideas and
+examples are the author's; see [Attribution](../README.md#attribution). Buy the book:
+<https://buildinggenai.com>*

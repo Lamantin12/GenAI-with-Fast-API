@@ -255,3 +255,10 @@ Five runnable examples in [`examples/`](examples/):
 
 Structure decision for the capstone: start flat, reorganise when it hurts. The complexity is not
 knowable yet, and two restructuring passes later cost less than guessing the final shape now.
+
+---
+
+*Study notes from* **Building Generative AI Services with FastAPI** *by Alireza Parandeh
+(O'Reilly, 2025) — summarised for personal reference, with short cited excerpts. All ideas and
+examples are the author's; see [Attribution](../README.md#attribution). Buy the book:
+<https://buildinggenai.com>*
