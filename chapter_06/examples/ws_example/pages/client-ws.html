@@ -1,0 +1,109 @@
+<!-- Example 6-16, with one prompt field, output field and WebSocket per model -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Stream with WebSockets</title>
+    <style>
+        .field { margin-top: 10px; border: 1px solid #ccc; padding: 8px; }
+        .output { padding-top: 10px; white-space: pre-wrap; min-height: 4em; }
+    </style>
+</head>
+<body>
+<section class="field" data-model="openai">
+    <h3>WebSocket · OpenAI-compatible API</h3>
+    <p>Status: <span class="status">connecting</span></p>
+    <label for="openaiInput">Enter your prompt:</label>
+    <input type="text" id="openaiInput" placeholder="Enter message">
+    <button class="streambtn">Start Streaming</button>
+    <button class="closebtn">Close Connection</button>
+    <div class="output" aria-live="polite"></div>
+</section>
+<section class="field" data-model="local">
+    <h3>WebSocket · Local TinyLlama on MPS</h3>
+    <p>Status: <span class="status">connecting</span></p>
+    <label for="localInput">Enter your prompt:</label>
+    <input type="text" id="localInput" placeholder="Enter message">
+    <button class="streambtn">Start Streaming</button>
+    <button class="closebtn">Close Connection</button>
+    <div class="output" aria-live="polite"></div>
+</section>
+
+<script>
+    const maxRetries = 5;
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // each field keeps its own connection, retry count and error flag
+    for (const field of document.querySelectorAll('.field')) {
+        const model = field.dataset.model;
+        const input = field.querySelector('input');
+        const container = field.querySelector('.output');
+        const status = field.querySelector('.status');
+        let ws;
+        let retryCount = 0;
+        let isError = false;
+
+        function connectWebSocket() {
+            status.textContent = 'connecting';
+            ws = new WebSocket('ws://localhost:8000/generate/text/streams/' + model);
+            ws.onopen = handleOpen;
+            ws.onmessage = handleMessage;
+            ws.onclose = handleClose;
+            ws.onerror = handleError;
+        }
+
+        function handleOpen() {
+            console.log(model + ': WebSocket connection opened');
+            status.textContent = 'open';
+            retryCount = 0;
+            isError = false;
+        }
+
+        function handleMessage(event) {
+            container.textContent += event.data;
+        }
+
+        // reconnect with exponential backoff, but only after an error, not a deliberate close
+        async function handleClose() {
+            console.log(model + ': WebSocket connection closed');
+            status.textContent = 'closed';
+            if (isError && retryCount < maxRetries) {
+                console.warn(model + ': retrying connection...');
+                await sleep(Math.pow(2, retryCount) * 1000);
+                retryCount++;
+                connectWebSocket();
+            } else if (isError) {
+                console.error(model + ': max retries reached. Could not reconnect.');
+            }
+        }
+
+        function handleError(error) {
+            console.error(model + ': WebSocket error:', error);
+            isError = true;
+            ws.close();
+        }
+
+        field.querySelector('.streambtn').addEventListener('click', function() {
+            const prompt = input.value;
+            input.value = '';
+            container.textContent = '';
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                container.textContent = '[not connected, reload the page to reconnect]';
+                return;
+            }
+            if (prompt) ws.send(prompt);
+        });
+
+        field.querySelector('.closebtn').addEventListener('click', function() {
+            isError = false;
+            if (ws) ws.close();
+        });
+
+        connectWebSocket();
+    }
+</script>
+</body>
+</html>

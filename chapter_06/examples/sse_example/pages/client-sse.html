@@ -1,0 +1,152 @@
+<!-- Examples 6-4 (GET with EventSource), 6-10 (POST with fetch) and 6-11 (retry with backoff).
+     One prompt field and one output field per model and method. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>SSE with EventSource API and POST</title>
+    <style>
+        .field { margin-top: 10px; border: 1px solid #ccc; padding: 8px; }
+        .output { padding-top: 10px; white-space: pre-wrap; min-height: 4em; }
+    </style>
+</head>
+<body>
+<section class="field" data-model="openai" data-method="get">
+    <h3>GET · OpenAI-compatible API (6-4)</h3>
+    <label for="openaiGetInput">Enter your prompt:</label>
+    <input type="text" id="openaiGetInput" placeholder="Enter your prompt">
+    <button>Start Streaming</button>
+    <div class="output" aria-live="polite"></div>
+</section>
+<section class="field" data-model="local" data-method="get">
+    <h3>GET · Local TinyLlama on MPS (6-7/6-8)</h3>
+    <label for="localGetInput">Enter your prompt:</label>
+    <input type="text" id="localGetInput" placeholder="Enter your prompt">
+    <button>Start Streaming</button>
+    <div class="output" aria-live="polite"></div>
+</section>
+<section class="field" data-model="openai" data-method="post">
+    <h3>POST · OpenAI-compatible API (6-10/6-11)</h3>
+    <label for="openaiPostInput">Enter your prompt:</label>
+    <input type="text" id="openaiPostInput" placeholder="Enter your prompt">
+    <button>Start Streaming</button>
+    <div class="output" aria-live="polite"></div>
+</section>
+<section class="field" data-model="local" data-method="post">
+    <h3>POST · Local TinyLlama on MPS (6-10/6-11)</h3>
+    <label for="localPostInput">Enter your prompt:</label>
+    <input type="text" id="localPostInput" placeholder="Enter your prompt">
+    <button>Start Streaming</button>
+    <div class="output" aria-live="polite"></div>
+</section>
+
+<script>
+    const BASE_URL = 'http://localhost:8000/generate/text/stream/';
+    const STREAM_ERROR = '\n[stream error, see console. Is the server for this model running?]';
+
+    // 6-4: EventSource parses SSE and reconnects for us, but only speaks GET
+    function streamGet(model, message, container) {
+        const source = new EventSource(BASE_URL + model + '?prompt=' + encodeURIComponent(message));
+        source.addEventListener('open', () => console.log(model + ' GET: connection was opened'));
+        source.addEventListener('message', (e) => {
+            if (e.data === '[DONE]') {
+                source.close();
+                console.log(model + ' GET: connection was closed');
+                return;
+            }
+            container.textContent += e.data;
+        });
+        source.addEventListener('error', (e) => {
+            console.error(model, e);
+            container.textContent += STREAM_ERROR;
+            source.close();
+        });
+        return source;
+    }
+
+    function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    // 6-11: retry only opening the connection, with exponential backoff
+    async function connectWithRetry(model, message, maxRetries = 3, initialDelay = 1000, backoffFactor = 2) {
+        let delay = initialDelay;
+        for (let attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                // 6-10
+                const response = await fetch(BASE_URL + model, {
+                    method: 'POST',
+                    cache: 'no-cache',
+                    keepalive: true,
+                    headers: {'Content-Type': 'application/json', 'Accept': 'text/event-stream'},
+                    body: JSON.stringify({prompt: message}),
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response;
+            } catch (error) {
+                console.warn(`Failed to establish SSE connection: ${error}`);
+                console.log(`Re-establishing connection - attempt number ${attempt + 1}`);
+                if (attempt < maxRetries - 1) {
+                    await sleep(delay);
+                    delay *= backoffFactor;
+                } else {
+                    throw error;
+                }
+            }
+        }
+    }
+
+    // 6-10: with fetch we read raw bytes, so the SSE framing is ours to parse
+    async function streamPost(model, message, container) {
+        const response = await connectWithRetry(model, message);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+            const {value, done} = await reader.read();
+            if (done) return;
+            buffer += decoder.decode(value, {stream: true});
+            // an event ends with a blank line; keep any incomplete tail for the next read
+            const events = buffer.split('\n\n');
+            buffer = events.pop();
+            for (const event of events) {
+                // one event can span several "data:" lines, joined with "\n" as EventSource does
+                const data = event.split('\n')
+                    .filter((line) => line.startsWith('data:'))
+                    .map((line) => line.slice(5).replace(/^ /, ''))
+                    .join('\n');
+                if (data === '[DONE]') {
+                    await reader.cancel();
+                    return;
+                }
+                container.textContent += data;
+            }
+        }
+    }
+
+    for (const field of document.querySelectorAll('.field')) {
+        const {model, method} = field.dataset;
+        const input = field.querySelector('input');
+        const container = field.querySelector('.output');
+        let source;
+
+        field.querySelector('button').addEventListener('click', async function() {
+            const message = input.value;
+            input.value = '';
+            container.textContent = '';
+            if (method === 'get') {
+                if (source) source.close();
+                source = streamGet(model, message, container);
+                return;
+            }
+            try {
+                await streamPost(model, message, container);
+            } catch (error) {
+                console.error(model, error);
+                container.textContent += STREAM_ERROR;
+            }
+        });
+    }
+</script>
+</body>
+</html>
