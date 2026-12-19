@@ -1,0 +1,7 @@
+[
+  {"text": "line one\nline two", "expected": "line one line two"},
+  {"text": "  many   spaces  ", "expected": "many spaces"},
+  {"text": "the end.. next", "expected": "the end. next"},
+  {"text": "a. . b", "expected": "a. b"},
+  {"text": "", "expected": ""}
+]
