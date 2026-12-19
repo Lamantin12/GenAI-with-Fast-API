@@ -216,3 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+chapter_05/examples/08_file_upload_app/qdrant_storage
+chapter_05/examples/08_file_upload_app/uploads
+
+# Postgres data directory written by chapter_07/examples/db_example/postgres.sh
+dbstorage/
